@@ -89,13 +89,13 @@ struct UpdateCheckTests {
         #expect(offers.count == 1)
 
         store.stop()
-        let manual = Task { await store.check() }
+        let manual = Task { try await store.check() }
         defer { manual.cancel() }
         let third = try #require(await requests.next())
         #expect(third == 3)
         store.stop()
         scenario.fetches.reply(to: third, with: Self.feed("1.3.0"))
-        let answered = await manual.value
+        let answered = (try? await manual.value) != nil
 
         #expect(answered)
         #expect(scenario.fetches.cancelled == [first])
@@ -119,19 +119,50 @@ struct UpdateCheckTests {
         startup.wake.yield(())
         let automatic = try #require(await requests.next())
 
-        let manual = Task { await store.check() }
+        let manual = Task { try await store.check() }
         defer { manual.cancel() }
         let requested = try #require(await requests.next())
         #expect(automatic == 1)
         #expect(requested == 2)
         scenario.fetches.reply(to: automatic, with: Self.feed("1.1.0"))
         scenario.fetches.reply(to: requested, with: Self.feed("1.1.0"))
-        let answered = await manual.value
+        let answered = (try? await manual.value) != nil
         _ = try #require(await waits.next())
 
         #expect(answered)
         #expect(!store.isChecking)
         #expect(store.update?.version == AppVersion("1.1.0"))
+    }
+
+    @Test func aFailedManualCheckThrowsItsReasonAndKeepsTheCachedRelease() async throws {
+        let scenario = try Scenario()
+        try scenario.seedStaleRelease()
+        let store = scenario.store()
+        defer { scenario.fetches.finish() }
+        var requests = scenario.fetches.requests.stream.makeAsyncIterator()
+
+        let manual = Task { try await store.check() }
+        let id = try #require(await requests.next())
+        scenario.fetches.fail(id, with: UpdateFailure.checkFailed("offline"))
+        await #expect(throws: UpdateFailure.checkFailed("offline")) { try await manual.value }
+        #expect(!store.isChecking)
+        #expect(store.latest?.version == AppVersion("1.1.0"))
+    }
+
+    @Test(arguments: [
+        (403, ["X-RateLimit-Remaining": "0"], "", .checkFailed("GitHub is limiting requests from this network.")),
+        (429, [:], "", .checkFailed("GitHub is limiting requests from this network.")),
+        (403, ["Retry-After": "60"], "", .checkFailed("GitHub is limiting requests from this network.")),
+        (403, [:], #"{"message":"You have exceeded a secondary rate limit."}"#, .checkFailed("GitHub is limiting requests from this network.")),
+        (403, ["X-RateLimit-Remaining": "12"], "", .checkFailed("The server answered 403.")),
+        (502, [:], "", .checkFailed("The server answered 502."))
+    ] as [(Int, [String: String], String, UpdateFailure)])
+    func aFailedResponseSaysWhetherGitHubIsLimitingRequests(
+        _ status: Int, _ headers: [String: String], _ body: String, _ expected: UpdateFailure
+    ) throws {
+        let url = try #require(URL(string: "https://api.github.com"))
+        let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: headers)
+        #expect(UpdateCheckStore.failure(for: response, body: Data(body.utf8)) == expected)
     }
 
     @Test(arguments: [
@@ -198,7 +229,7 @@ struct UpdateCheckTests {
         func store(running: AppVersion? = AppVersion("1.0.0")) -> UpdateCheckStore {
             UpdateCheckStore(
                 channel: .stable, runningVersion: running, fileURL: file,
-                fetch: { [fetches] in await fetches.fetch() },
+                fetch: { [fetches] in try await fetches.fetch() },
                 wait: { [waits] delay, tolerance in
                     try Task.checkCancellation()
                     let gate = AsyncStream<Void>.makeStream()
@@ -227,14 +258,14 @@ struct UpdateCheckTests {
         let requests = AsyncStream<Int>.makeStream()
         private(set) var count = 0
         private(set) var cancelled: Set<Int> = []
-        private var pending: [Int: CheckedContinuation<Data?, Never>] = [:]
+        private var pending: [Int: CheckedContinuation<Data, any Error>] = [:]
         private var finished = false
 
-        func fetch() async -> Data? {
-            guard !finished else { return nil }
+        func fetch() async throws -> Data {
+            guard !finished else { throw CancellationError() }
             count += 1
             let id = count
-            let data = await withCheckedContinuation { response in
+            let data = try await withCheckedThrowingContinuation { response in
                 pending[id] = response
                 requests.continuation.yield(id)
             }
@@ -246,10 +277,14 @@ struct UpdateCheckTests {
             pending.removeValue(forKey: id)?.resume(returning: data)
         }
 
+        func fail(_ id: Int, with error: any Error) {
+            pending.removeValue(forKey: id)?.resume(throwing: error)
+        }
+
         func finish() {
             finished = true
             requests.continuation.finish()
-            for response in pending.values { response.resume(returning: nil) }
+            for response in pending.values { response.resume(throwing: CancellationError()) }
             pending.removeAll()
         }
     }
