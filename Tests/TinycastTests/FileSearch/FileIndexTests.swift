@@ -369,3 +369,40 @@ struct FileIndexTests {
         }
     }
 }
+
+/// File Search's folder scope (Tab on a folder row): what a scoped search may and may not return.
+extension FileIndexTests {
+    @Test func aFolderScopeKeepsOnlyItsDescendants() throws {
+        let fixture = try IndexedHome()
+        let index = fixture.index
+        let documents = fixture.root.path + "/Documents"
+        let todo = try #require(FileSearchQuery.prepare("todo"))
+
+        #expect(index.search(todo, filter: .all, folder: documents).map(\.id) == [documents + "/Archive/todo.md"])
+        #expect(index.search(todo, filter: .images, folder: documents).isEmpty, "a scope keeps the type filter")
+        #expect(index.search(todo, filter: .all, folder: documents + "Missing").isEmpty)
+
+        let blank = index.recent(filter: .all, folder: documents).map(\.id)
+        #expect(blank.contains(documents + "/Archive"), "an empty scope lists folders for another Tab")
+        #expect(!blank.contains(documents), "the scoped folder never lists itself")
+        #expect(blank.allSatisfy { $0.hasPrefix(documents + "/") }, "an empty scope never leaks siblings")
+        #expect(index.search(todo, filter: .all, isCancelled: { true }).isEmpty, "a cancelled scan yields nothing")
+    }
+
+    @Test func aFolderScopeKeepsMatchesThroughFoldersInsideIt() throws {
+        let fixture = try AgentFolders()
+        let index = try fixture.index(includesHidden: true)
+        try Self.write(fixture.root.appending(path: ".claude/skills/forge/SKILL.md"))
+        index.apply(folder: fixture.root.appending(path: ".claude/skills").path)
+        let claude = fixture.root.appending(path: ".claude").path
+
+        let surge = try #require(FileSearchQuery.prepare("surge skill"))
+        #expect(
+            Set(index.search(surge, filter: .all, folder: claude).map(\.id))
+                == [claude + "/skills/surge", claude + "/skills/surge/SKILL.md"])
+        let forge = try #require(FileSearchQuery.prepare("forge skill"))
+        #expect(
+            index.search(forge, filter: .all, folder: fixture.root.appending(path: ".codex").path).isEmpty,
+            "an added entry outside the scope stays out")
+    }
+}
