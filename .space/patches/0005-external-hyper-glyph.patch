@@ -1,0 +1,63 @@
+diff --git a/Tinycast/App/AppCore.swift b/Tinycast/App/AppCore.swift
+index e927ed55eeac162612a2eb0e467f13bbb160310a..5904bcc4fececcbbf1ed4af4f22e337f5c467453 100644
+--- a/Tinycast/App/AppCore.swift
++++ b/Tinycast/App/AppCore.swift
+@@ -537,7 +537,10 @@ final class AppCore {
+         hotKeys.dictationEnabled = settings.dictationEnabled
+         hotKeys.dictationHoldToTalk = settings.dictationMode == .pushToTalk
+         KeyShortcut.displayedHyperChord = { [settings] in
+-            guard settings.hyperKey != .none else { return nil }
++            // tinycast-space: another app can own the Hyper key and still want the ✦ glyph.
++            guard settings.hyperKey != .none
++                || UserDefaults.standard.bool(forKey: "spaceHyperGlyphWithoutRemap")
++            else { return nil }
+             return KeyShortcut.hyperChord(includesShift: settings.hyperKeyIncludesShift)
+         }
+         if settings.snippetsEnabled { Task { await snippetsStore.start() } }
+diff --git a/Tinycast/Features/HotKeys/Settings/HyperKeySettingsSection.swift b/Tinycast/Features/HotKeys/Settings/HyperKeySettingsSection.swift
+index 10fae52683f0c60354e19d5eaf2eae9417ce8d23..bbb99be26d85345a918d71e6015956c5c86ad61f 100644
+--- a/Tinycast/Features/HotKeys/Settings/HyperKeySettingsSection.swift
++++ b/Tinycast/Features/HotKeys/Settings/HyperKeySettingsSection.swift
+@@ -4,6 +4,8 @@ struct HyperKeySettingsSection: View {
+     @Environment(MainAppLink.self) private var mainApp
+     @Environment(AppSettings.self) private var settings
+     @State private var showsDiagnostics = false
++    /// tinycast-space: show ✦ for the Hyper chord while another app does the remapping.
++    @AppStorage("spaceHyperGlyphWithoutRemap") private var hyperGlyphWithoutRemap = false
+ 
+     /// The main app runs the key, so it alone can say how it is doing.
+     private var hyperKey: MainAppStatus.HyperKey { mainApp.status.hyperKey }
+@@ -49,11 +51,18 @@ struct HyperKeySettingsSection: View {
+                 }
+             }
+ 
++            if settings.hyperKey == .none {
++                Toggle(isOn: $hyperGlyphWithoutRemap) {
++                    SettingsRowTitle(.generalHyperKey, "Show ✦ for another app's Hyper key")
++                    Text("Shortcuts using the whole Hyper chord read as ✦ instead of its modifiers.")
++                }
++            }
++
+             Toggle(isOn: $settings.hyperKeyIncludesShift) {
+                 SettingsRowTitle(.generalHyperKey, "Include Shift (⇧)")
+             }
+             // Flipping it re-points recorded chords, so it needs a chord to mean.
+-            .settingsEnabled(settings.hyperKey != .none)
++            .settingsEnabled(settings.hyperKey != .none || hyperGlyphWithoutRemap)
+ 
+             if settings.hyperKey.supportsSecureInputCompatibility {
+                 Toggle(isOn: $settings.hyperKeySecureInputCompatibility) {
+diff --git a/Tinycast/Features/Settings/SettingsSearchCatalog.swift b/Tinycast/Features/Settings/SettingsSearchCatalog.swift
+index 9534019db217c66677204d7fe58d8d7a3c69354b..0438971c573aa8354117bb521b8e9d18adbeb652 100644
+--- a/Tinycast/Features/Settings/SettingsSearchCatalog.swift
++++ b/Tinycast/Features/Settings/SettingsSearchCatalog.swift
+@@ -171,6 +171,9 @@ enum SettingsSearchCatalog {
+         .init(
+             .generalHyperKey, "Quick Press",
+             keywords: ["tap", "escape", "single press"]),
++        .init(
++            .generalHyperKey, "Show ✦ for another app's Hyper key",
++            keywords: ["glyph", "karabiner", "hyperkey", "external", "modifier"]),
+         .init(
+             .generalHyperKey, "Include Shift (⇧)",
+             keywords: ["modifier", "chord"]),
