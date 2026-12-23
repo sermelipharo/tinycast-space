@@ -558,3 +558,13 @@ extension ClipboardSuite {
         }
     }
 }
+
+/// Images copied in Finder: an image file is an image, so Files Only leaves it out.
+extension ClipboardTests {
+    @Test func anImageFileCopiedInFinderIsAnImage() throws {
+        let history = try History()
+        history.store.addFiles(["/Users/me/Desktop/Shot.png", "/Users/me/Desktop/Report.pdf"], sourceBundleID: nil)
+        #expect(texts(in: history.store, filter: .image) == ["/Users/me/Desktop/Shot.png"])
+        #expect(texts(in: history.store, filter: .file) == ["/Users/me/Desktop/Report.pdf"])
+    }
+}
