@@ -680,6 +680,8 @@ final class AppCore {
             if !ConfettiOverlay.fire() { showMessage("🎉") }
             return
         }
+        // tinycast-space: a theme link — ray.so, Raycast's Theme Studio, or the Theme command.
+        if SpaceTheme.handle(url, in: self) { return }
         guard deepLinkCoordinator.handles(url) else { return }
         deepLinkCoordinator.open(url)
     }
