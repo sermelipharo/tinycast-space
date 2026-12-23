@@ -560,11 +560,40 @@ extension ClipboardSuite {
 }
 
 /// Images copied in Finder: an image file is an image, so Files Only leaves it out.
-extension ClipboardTests {
+extension ClipboardSuite.ClipboardTests {
     @Test func anImageFileCopiedInFinderIsAnImage() throws {
         let history = try History()
         history.store.addFiles(["/Users/me/Desktop/Shot.png", "/Users/me/Desktop/Report.pdf"], sourceBundleID: nil)
         #expect(texts(in: history.store, filter: .image) == ["/Users/me/Desktop/Shot.png"])
         #expect(texts(in: history.store, filter: .file) == ["/Users/me/Desktop/Report.pdf"])
+    }
+}
+
+/// ⌘1–9 reach past the pins: pinned slots keep their meaning, unpinned rows continue the numbering.
+extension ClipboardSuite.ClipboardTests {
+    @Test(arguments: [
+        (3, "", "plain text" as String?), (4, "", nil), (0, "plain", "plain text")
+    ])
+    func numberedSlotsContinueAfterThePins(_ index: Int, _ query: String, _ text: String?) throws {
+        let history = try History()
+        history.add("alpha one", "beta two", "beta three", "plain text")
+        try history.pin("alpha one", "beta two", "beta three")
+        #expect(history.store.numberedItem(at: index, in: query, filter: .all)?.text == text)
+    }
+
+    @Test func pinnedSlotsKeepTheirMeaning() throws {
+        let history = try History()
+        history.add("alpha one", "beta two", "beta three", "plain text")
+        try history.pin("alpha one", "beta two", "beta three")
+        for slot in 0..<3 {
+            #expect(
+                history.store.numberedItem(at: slot, in: "", filter: .all)?.id
+                    == history.store.pinnedItem(at: slot, in: "", filter: .all)?.id)
+        }
+    }
+
+    @Test func unpinnedRowsStopAtNineAndATenthPinKeepsItsCommandZero() {
+        #expect(!ClipboardStore.isNumbered(row: 9, pinned: false))
+        #expect(ClipboardStore.isNumbered(row: 9, pinned: true))
     }
 }
