@@ -9,7 +9,8 @@ enum ReleaseChannel: Sendable {
 
     init(bundleID: String?) {
         switch bundleID {
-        case "com.abueammar.tinycast": self = .stable
+        // tinycast-space: this fork's releases keep the old id, and with it the granted permissions.
+        case "com.abueammar.tinycast", "com.tinycast.app": self = .stable
         case "com.abueammar.tinycast.beta": self = .beta
         default: self = .development
         }
