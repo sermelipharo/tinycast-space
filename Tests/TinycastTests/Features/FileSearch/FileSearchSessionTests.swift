@@ -85,9 +85,52 @@ extension FileSearchSuite {
             await running.value
 
             #expect(await log.calls == ["running"])
+        #expect(await log.cancelled == ["running"])
             #expect(session.state == .idle)
             #expect(session.results.isEmpty)
         }
+
+    @Test func aNewerQueryCancelsTheScanItSupersedes() async throws {
+        let paused = PausedSearch()
+        defer { paused.resume() }
+        let log = SearchLog(pausing: ["a": paused])
+        let session = FileSearchSession(searchOperation: log.search)
+        let first = try #require(session.search("a"))
+        await paused.waitForStart()
+        let newest = try #require(session.search("annual"))
+        paused.resume()
+        await first.value
+        await newest.value
+
+        #expect(await log.calls == ["a", "annual"])
+        #expect(await log.cancelled == ["a"])
+        #expect(session.results.first?.name == "annual")
+    }
+
+    @Test func aNewFolderDropsTheOldFoldersRowsAndItsLateResult() async throws {
+        let paused = PausedSearch()
+        defer { paused.resume() }
+        let log = SearchLog(pausing: ["report": paused])
+        let session = FileSearchSession(searchOperation: log.search)
+        session.folderScope = { "/old" }
+        let old = try #require(session.search("report"))
+        await paused.waitForStart()
+        session.folderScope = { "/new" }
+        let new = try #require(session.search("report"))
+        #expect(session.results(folder: "/old").isEmpty)
+        paused.resume()
+        await old.value
+        await new.value
+
+        #expect(session.results.first?.id == "/new/report")
+        #expect(session.results().isEmpty, "scoped rows never show as root search results")
+        #expect(!session.results(folder: "/new").isEmpty)
+
+        session.folderScope = { nil }
+        let root = try #require(session.search("report"))
+        await root.value
+        #expect(session.results.first?.id == "/Users/test/report")
+    }
 
         @Test func cancelIsIdempotentAndTheSameQueryCanRunAgain() async throws {
             let log = SearchLog()
@@ -241,6 +284,7 @@ extension FileSearchSuite {
             private var active = 0
             private(set) var calls: [String] = []
             private(set) var maximumActive = 0
+        private(set) var cancelled: [String] = []
 
             init(pausing pauses: [String: PausedSearch] = [:]) {
                 self.pauses = pauses
@@ -250,7 +294,7 @@ extension FileSearchSuite {
                 pauses[query] = pause
             }
 
-            func search(_ query: String, _ filter: FileSearchFilter) async -> [FileSearchResult] {
+        func search(_ query: String, _ filter: FileSearchFilter, _ folder: String?) async -> [FileSearchResult] {
                 active += 1
                 defer { active -= 1 }
                 maximumActive = max(maximumActive, active)
@@ -259,7 +303,8 @@ extension FileSearchSuite {
                 if let pause = pauses.removeValue(forKey: query) {
                     await pause.suspend()
                 }
-                let home = URL(filePath: "/Users/test")
+            if Task.isCancelled { cancelled.append(query) }
+            let home = URL(filePath: folder ?? "/Users/test")
                 return [
                     FileSearchResult(url: home.appending(path: name), isDirectory: false, homeDirectory: home)
                 ]
