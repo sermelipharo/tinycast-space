@@ -241,6 +241,14 @@ final class ExtensionManager {
         #if DEBUG
             if bundle.origin == .developer { return }
         #endif
+        // tinycast-space: a Raycast wrapper may only point at the bridge sealed inside this app.
+        if bundle.origin == .raycast {
+            guard
+                bundle.executableURL.resolvingSymlinksInPath()
+                    == ExtensionBundle.raycastBridgeURL.resolvingSymlinksInPath()
+            else { throw .invalidSignature }
+            return
+        }
         do {
             try signatures.verify(bundle.url, id: bundle.id)
         } catch {

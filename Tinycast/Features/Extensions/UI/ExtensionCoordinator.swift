@@ -115,7 +115,8 @@ final class ExtensionCoordinator {
 
     @concurrent
     private static func scan(developerMode: Bool) async -> [ExtensionBundle] {
-        ExtensionBundle.available(developerMode: developerMode)
+        RaycastWrappers.sync()
+        return ExtensionBundle.available(developerMode: developerMode)
     }
 
     /// A screen whose extension is no longer listed is left, so it never shows a command that's gone.
@@ -132,6 +133,9 @@ final class ExtensionCoordinator {
             bundles = listed
         }
         if ProcessRole.current == .main {
+            // tinycast-space
+            RaycastSettingsMigration.run(listed.values.filter { $0.origin == .raycast }, into: core.installedExtensions)
+            RaycastWrappers.watch { [weak self] in _ = self?.refresh() }
             core.extensionDeadlines.setExtensions(listed.mapValues(\.manifest.name))
             if settings.extensionsEnabled { applyPowerExtensions(listed) }
         }
@@ -170,6 +174,7 @@ final class ExtensionCoordinator {
     func uninstall(_ id: String) throws {
         guard let bundle = bundles[id] else { return }
         core.extensions.stop(id)
+        try RaycastWrappers.trashSource(of: bundle)  // tinycast-space
         try ExtensionUninstallRunner().remove(bundle, dataFolder: bundle.dataFolder) {
             core.extensionPower.remove(extensionID: id)
         }

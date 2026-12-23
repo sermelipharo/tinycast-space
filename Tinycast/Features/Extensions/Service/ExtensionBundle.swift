@@ -5,6 +5,8 @@ import os
 struct ExtensionBundle: Sendable, Equatable {
     enum Origin: Sendable {
         case store
+        /// tinycast-space: a Raycast extension, run by the bridge inside this app.
+        case raycast
         #if DEBUG
             /// Packed on this Mac and run without the Store or the signature check.
             case developer
@@ -40,10 +42,19 @@ struct ExtensionBundle: Sendable, Equatable {
 
     /// Discovery reads manifests and icons without starting an extension process.
     static func available(developerMode: Bool) -> [ExtensionBundle] {
+        let raycast = scan(raycastFolder, origin: .raycast)
         #if DEBUG
-            if developerMode { return scan(developerFolder, origin: .developer) }
+            if developerMode { return raycast + scan(developerFolder, origin: .developer) }
         #endif
-        return []
+        return raycast
+    }
+
+    static var raycastFolder: URL {
+        AppPaths.applicationSupport().appending(path: "RaycastBridge", directoryHint: .isDirectory)
+    }
+
+    static var raycastBridgeURL: URL {
+        Bundle.main.bundleURL.appending(path: "Contents/Helpers/raycast-bridge", directoryHint: .notDirectory)
     }
 
     #if DEBUG
