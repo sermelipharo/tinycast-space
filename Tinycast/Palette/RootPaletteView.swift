@@ -1250,6 +1250,7 @@ struct RootPaletteView: View {
         vm.menuQuery = ""
         // Stated here rather than mirrored later: the window delegate reads it during this turn.
         vm.menuOpen = false
+        InlineEntryEditor.shared.end(stoppingRecordingIn: core)  // tinycast-space
     }
 
     private func openInputOptions(
@@ -1524,6 +1525,8 @@ struct RootPaletteView: View {
             content.activate(index)
             return
         }
+        // tinycast-space: a row that edits in place keeps its menu up. See InlineEntryEditor.
+        if content.keepsOpen(index) { return content.activate(index) }
         // Close first: an action opening a window must find the palette key, or nothing hides it.
         let wasChoosingArgument = openMenu == .argumentOptions
         closeMenus()
