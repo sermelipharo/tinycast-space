@@ -4,7 +4,7 @@ struct RaycastBackupNotice: View {
     @Environment(\.metrics) private var metrics
     let title: String
     let screenHeight: CGFloat
-    private static let acknowledgedKey = "raycastBackupNoticeAcknowledged"
+    private static let acknowledgedKey = "spaceBetaNoticeAcknowledged"
 
     enum Choice: Int {
         case gotIt, guide, dismissed
@@ -92,7 +92,7 @@ struct RaycastBackupNotice: View {
             title: String(localized: "About Raycast extensions"), symbol: nil,
             actions: [
                 DialogAction(title: String(localized: "Got it")),
-                DialogAction(title: String(localized: "How to back up"))
+                DialogAction(title: "Get the beta")
             ],
             defaultIndex: Choice.guide.rawValue, cancelIndex: Choice.dismissed.rawValue,
             accessory: .raycastBackup(
@@ -122,7 +122,7 @@ struct RaycastBackupNotice: View {
             HStack(spacing: metrics.spacing.xl) {
                 BrandArtwork.Mark(height: metrics.size.dialogSymbolContainer)
                 VStack(alignment: .leading, spacing: metrics.spacing.xxs) {
-                    Text("A note from Abue Ammar")
+                    Text(verbatim: "A note from Tinycast Space Edition")
                         .font(metrics.typography.rowTrailing)
                         .foregroundStyle(Theme.Colors.textSecondary)
                     Text(title)
@@ -130,28 +130,21 @@ struct RaycastBackupNotice: View {
                         .accessibilityAddTraits(.isHeader)
                 }
             }
-            VStack(alignment: .leading, spacing: metrics.spacing.xs) {
-                Text("Thanks for using Tinycast!")
-                Text("This is the only way I can reach you, so I wanted to give you a heads-up.")
-            }
             VStack(alignment: .leading, spacing: metrics.spacing.sm) {
-                Text("The next Tinycast update will remove Raycast extensions.")
+                Text(verbatim: "The next version changes how Raycast extensions run.")
                     .fontWeight(.semibold)
-                Text("Please back up your extension data on each Mac before updating.")
+                Text(
+                    verbatim:
+                        "Upstream Tinycast removed them. Space Edition keeps them working through a bridge, but some features behave differently and some extensions may not load."
+                )
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(metrics.spacing.xl)
             .background(Theme.Colors.controlSurface, in: .rect(cornerRadius: metrics.radius.card))
 
             VStack(alignment: .leading, spacing: metrics.spacing.sm) {
-                Text("I’m focusing on native Tinycast extensions that can do more with less memory.")
-                Text("I may bring Raycast support back as a native extension in its own repository.")
-            }
-            VStack(alignment: .leading, spacing: metrics.spacing.xs) {
-                Text("To keep using Raycast extensions, stay on this version.")
-                Text("Homebrew can also update Tinycast when you run `brew upgrade`.")
-                    .font(metrics.typography.rowTrailing)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                Text(verbatim: "Please try the beta and report what breaks.")
+                Text(verbatim: "Back up important extension data first. To keep things as they are, stay on this version.")
             }
         }
         .font(metrics.typography.rowTitle)

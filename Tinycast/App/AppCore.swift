@@ -1141,8 +1141,9 @@ final class AppCore {
                 if ProcessRole.current == .main, paletteCoordinator.isVisible {
                     paletteCoordinator.hidePalette(restoreFocus: false)
                 }
-                settingsCoordinator.showSettings(
-                    tab: .extensions, revealing: RaycastBackupNotice.Guide.target)
+                // tinycast-space: the notice's second button leads to the beta.
+                let beta = "https://github.com/sermelipharo/tinycast-space/releases/tag/v0.23.0-beta.1"
+                if let url = URL(string: beta) { NSWorkspace.shared.open(url) }
             }
         }
     }
