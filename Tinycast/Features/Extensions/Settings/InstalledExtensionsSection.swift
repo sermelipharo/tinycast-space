@@ -36,6 +36,13 @@ struct InstalledExtensionsSection: View {
             }
         } header: {
             SettingsSectionHeader(.extensionsInstalled)
+        } footer: {
+            // tinycast-space: two engines, told apart on each row.
+            Text(
+                verbatim: """
+                    Raycast extensions run through the bridge: run “Raycast Store” in the launcher to \
+                    install or update them. Tinycast extensions are native.
+                    """)
         }
         .settingsEditorPanel(item: $page) { page in
             ExtensionPageView(
@@ -103,9 +110,14 @@ private struct InstalledExtensionRow: View {
     let notice: String?
     let onOpen: () -> Void
 
+    private var engine: String {
+        if case .raycast = item.bundle.origin { "Raycast" } else { "Tinycast" }
+    }
+
     var body: some View {
         SettingsRow(
-            title: item.manifest.name, subtitle: "\(item.manifest.version) · \(item.manifest.author.name)"
+            title: item.manifest.name,
+            subtitle: "\(engine) · \(item.manifest.version) · \(item.manifest.author.name)"
         ) {
             EntryIconView(source: item.bundle.icon)
                 .frame(width: SettingsListMetrics.iconSize, height: SettingsListMetrics.iconSize)
