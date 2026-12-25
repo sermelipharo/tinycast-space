@@ -338,7 +338,7 @@ final class Translator {
     private func image(_ value: RenderValue?) -> ExtensionUI.Image? {
         guard let value else { return nil }
         if let fields = value.objectValue {
-            if let path = fields["fileIcon"]?.stringValue { return .init(.fileIcon(path)) }
+            if let path = fields["fileIcon"]?.stringValue { return fileIcon(path, tint: nil) }
             let source = fields["source"]?.stringValue ?? fields["source"]?.objectValue?["light"]?.stringValue
             guard let source else { return image(fields["value"]) }
             return image(named: source, tint: color(fields["tintColor"]))
@@ -349,12 +349,23 @@ final class Translator {
     private func image(named name: String, tint: ExtensionUI.Color?) -> ExtensionUI.Image? {
         if name.hasPrefix("http"), let url = URL(string: name) { return .init(.remote(url), tint: tint) }
         if name.hasSuffix("-16") { return .init(.symbol(RaycastIcons.symbol(for: name)), tint: tint) }
-        if name.hasPrefix(assets.path + "/") { return .init(.asset(String(name.dropFirst(assets.path.count + 1))), tint: tint) }
-        if name.hasPrefix("/") { return .init(.fileIcon(name), tint: tint) }
+        if name.hasPrefix(assets.path + "/") { return asset(String(name.dropFirst(assets.path.count + 1)), tint: tint) }
+        if name.hasPrefix("/") { return fileIcon(name, tint: tint) }
         if FileManager.default.fileExists(atPath: assets.appending(path: name).path) {
-            return .init(.asset(name), tint: tint)
+            return asset(name, tint: tint)
         }
         return nil
+    }
+
+    /// The host rejects the whole screen over one path it won't take, so such a picture is left out.
+    private func fileIcon(_ path: String, tint: ExtensionUI.Color?) -> ExtensionUI.Image? {
+        let full = (path as NSString).expandingTildeInPath
+        return full.hasPrefix("/") ? .init(.fileIcon(full), tint: tint) : nil
+    }
+
+    private func asset(_ path: String, tint: ExtensionUI.Color?) -> ExtensionUI.Image? {
+        guard !path.isEmpty, !path.hasPrefix("/"), !path.split(separator: "/").contains("..") else { return nil }
+        return .init(.asset(path), tint: tint)
     }
 
     func actions(_ panel: RenderNode?) -> [ExtensionUI.Action] {
