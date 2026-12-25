@@ -16,6 +16,7 @@ enum TinycastLaunch {
         if ProcessRole.current == .settings {
             SettingsApp.main()
         } else {
+            RaycastIDMigration.run()  // tinycast-space: before any store reads an old id
             TinycastApp.main()
         }
     }
