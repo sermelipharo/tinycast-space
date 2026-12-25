@@ -21,7 +21,11 @@ struct ExtensionsSettingsView: View {
             if settings.extensionsEnabled {
                 InstalledExtensionsSection()
                 Section {
-                    LauncherItemsList(entries: coordinator.entries, query: "", isEnabled: true)
+                    if coordinator.hasListed {  // tinycast-space
+                        LauncherItemsList(entries: coordinator.entries, query: "", isEnabled: true)
+                    } else {
+                        LoadingRow(title: "Loading commands…")
+                    }
                 } header: {
                     SettingsSectionHeader(.extensionsCommands)
                 }

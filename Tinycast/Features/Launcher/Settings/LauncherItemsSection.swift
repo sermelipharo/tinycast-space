@@ -73,7 +73,9 @@ struct LauncherItemsList: View {
             Text(query.isEmpty ? emptyMessage : "No matches for “\(query)”.")
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .center)
-        } else if entries.first?.kind != .application && entries.first?.kind != .appleShortcut {
+        } else if entries.first?.kind != .application && entries.first?.kind != .appleShortcut
+            && entries.first?.kind != .extensionCommand  // tinycast-space: hundreds of rows
+        {
             ForEach(entries) { entry in LauncherItemRow(entry: entry) }
         } else {
             // One row holding the table: a `Form` realizes every row it is handed.

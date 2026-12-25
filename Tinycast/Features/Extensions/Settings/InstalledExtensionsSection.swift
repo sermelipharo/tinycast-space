@@ -10,8 +10,12 @@ struct InstalledExtensionsSection: View {
     @State private var pendingUninstall: ExtensionLibrary.Item?
     @State private var uninstalling: ExtensionLibrary.Item?
     @State private var failure: String?
+    @State private var shownCount = Self.page  // tinycast-space
+    private static let page = 20  // tinycast-space
 
     private var library: ExtensionLibrary { ExtensionLibrary(coordinator: coordinator, mainApp: mainApp) }
+
+    private var isLoading: Bool { !coordinator.hasListed || mainApp.status.extensions == nil }
 
     private var requested: ExtensionLibrary.Item? {
         library.items.first { $0.id == core.pendingExtensionEdit }
@@ -20,12 +24,15 @@ struct InstalledExtensionsSection: View {
     var body: some View {
         Section {
             let items = library.items
-            if items.isEmpty {
+            // tinycast-space: say it's loading, then add rows in pages so the window stays live.
+            if isLoading {
+                LoadingRow(title: "Loading extensions…")
+            } else if items.isEmpty {
                 Text("Nothing here yet.")
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .center)
             }
-            ForEach(items) { item in
+            ForEach(items.prefix(shownCount)) { item in
                 InstalledExtensionRow(
                     item: item, notice: item.appControlNotice(appControl),
                     onOpen: { open(item) })
@@ -43,6 +50,12 @@ struct InstalledExtensionsSection: View {
                     Raycast extensions run through the bridge: run “Raycast Store” in the launcher to \
                     install or update them. Tinycast extensions are native.
                     """)
+        }
+        .task(id: library.items.count) {
+            while shownCount < library.items.count, !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(30))
+                shownCount += Self.page
+            }
         }
         .settingsEditorPanel(item: $page) { page in
             ExtensionPageView(
@@ -102,6 +115,19 @@ struct InstalledExtensionsSection: View {
         } catch {
             failure = String(localized: "\(item.manifest.name) couldn't be uninstalled.")
         }
+    }
+}
+
+// tinycast-space
+struct LoadingRow: View {
+    let title: String
+
+    var body: some View {
+        HStack(spacing: Theme.Spacing.sm) {
+            ProgressView().controlSize(.small)
+            Text(verbatim: title).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .center)
     }
 }
 

@@ -13,6 +13,7 @@ enum Generator {
         try? files.removeItem(at: bundle)
         try files.createDirectory(at: contents.appending(path: "MacOS"), withIntermediateDirectories: true)
         try files.createSymbolicLink(at: contents.appending(path: "MacOS/\(id)"), withDestinationURL: helper)
+        try agentPlist(id, into: contents)
 
         // Tinycast draws a tree's images from the bundle, so all of them come along; APFS clones them.
         try files.createDirectory(at: resources, withIntermediateDirectories: true)
@@ -74,6 +75,7 @@ enum Generator {
         try files.createDirectory(at: contents.appending(path: "MacOS"), withIntermediateDirectories: true)
         try files.createDirectory(at: resources.appending(path: "assets"), withIntermediateDirectories: true)
         try files.createSymbolicLink(at: contents.appending(path: "MacOS/\(id)"), withDestinationURL: helper)
+        try agentPlist(id, into: contents)
         try? icon().write(to: resources.appending(path: "assets/icon.png"))
         let manifest: [String: Any] = [
             "api": "1.0", "id": id, "name": "Raycast Store", "version": "1.0.0",
@@ -86,6 +88,15 @@ enum Generator {
             .write(to: resources.appending(path: "extension.json"))
         try JSONEncoder().encode(BridgeConfig(source: "", builtin: "store"))
             .write(to: resources.appending(path: "bridge.json"))
+    }
+
+    /// Without it AppKit's first use makes the process a Dock app that bounces for good.
+    private static func agentPlist(_ id: String, into contents: URL) throws {
+        let info: [String: Any] = [
+            "CFBundleExecutable": id, "CFBundlePackageType": "BNDL", "LSUIElement": true
+        ]
+        try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
+            .write(to: contents.appending(path: "Info.plist"))
     }
 
     private static func icon() -> Data {

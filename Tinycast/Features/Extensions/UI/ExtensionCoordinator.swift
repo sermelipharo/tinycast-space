@@ -54,6 +54,9 @@ final class ExtensionCoordinator {
 
     // MARK: - Feature presence
 
+    /// tinycast-space: false until the first scan lands, so Settings can say it's still reading.
+    private(set) var hasListed = false
+
     var listingKey: [Bool] { [settings.extensionsEnabled, isDeveloperModeOn] }
 
     /// Stop processes before closing their screens.
@@ -87,7 +90,8 @@ final class ExtensionCoordinator {
         refreshTask?.cancel()
         let developerMode = isDeveloperModeOn
         let task = Task {
-            let found = await Self.scan(developerMode: developerMode)
+            // tinycast-space: only the main app writes wrappers; Settings just reads them.
+            let found = await Self.scan(developerMode: developerMode, syncs: ProcessRole.current == .main)
             guard !Task.isCancelled, settings.extensionsEnabled else { return }
             refreshTask = nil
             publish(found)
@@ -114,8 +118,8 @@ final class ExtensionCoordinator {
     }
 
     @concurrent
-    private static func scan(developerMode: Bool) async -> [ExtensionBundle] {
-        RaycastWrappers.sync()
+    private static func scan(developerMode: Bool, syncs: Bool) async -> [ExtensionBundle] {
+        if syncs { RaycastWrappers.sync() }
         return ExtensionBundle.available(developerMode: developerMode)
     }
 
@@ -132,10 +136,11 @@ final class ExtensionCoordinator {
             remoteImages.removeAll()
             bundles = listed
         }
+        hasListed = true  // tinycast-space
+        RaycastWrappers.watch { [weak self] in _ = self?.refresh() }  // tinycast-space
         if ProcessRole.current == .main {
             // tinycast-space
             RaycastSettingsMigration.run(listed.values.filter { $0.origin == .raycast }, into: core.installedExtensions)
-            RaycastWrappers.watch { [weak self] in _ = self?.refresh() }
             core.extensionDeadlines.setExtensions(listed.mapValues(\.manifest.name))
             if settings.extensionsEnabled { applyPowerExtensions(listed) }
         }
