@@ -38,6 +38,15 @@ enum AppActionsMenu {
                     title: title, systemImage: "eye.slash", shortcut: "⇧⌘H", action: onHideFromSearch))
         }
         items += InlineEntryEditor.menuItems(for: app, core: core)  // tinycast-space
+        // tinycast-space: Raycast's Configure Extension.
+        if app.kind == .extensionCommand, let command = ExtensionCommandID(entryID: app.id) {
+            items.append(
+                PopoverMenuItem(
+                    title: String(localized: "Configure Extension"), systemImage: "gearshape"
+                ) {
+                    core.openExtensionSettings(command.extensionID)
+                })
+        }
         if running, app.kind == .application {
             items.append(
                 PopoverMenuItem(

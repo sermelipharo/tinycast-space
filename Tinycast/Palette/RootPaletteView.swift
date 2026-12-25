@@ -1711,9 +1711,9 @@ struct RootPaletteView: View {
 // Raycast does. Kept out of the view, so upstream's code only carries the one line in
 // `keyHandlers` that calls in and the fallback in `focusPendingArgument`.
 extension RootPaletteView {
-    /// A row with inline arguments gets its first field focused; anything else runs, so further
-    /// typing lands in the command's own search field. Apps and settings panes keep searching,
-    /// since "tg something" is more often a query. Hooked after upstream's own key handlers: of
+    /// Only a row that takes further input answers: its first argument field gets the caret, or its
+    /// own screen opens. Whatever would just act — a system action, a no-view command — keeps the
+    /// Space as text, as do apps and settings panes. Hooked after upstream's own key handlers: of
     /// one view's `onKeyPress` handlers, the one later in the chain is asked first, so Tab on an
     /// alias reaches this before the field order does.
     private func aliasKeyPress(_ press: KeyPress) -> KeyPress.Result {
@@ -1740,17 +1740,15 @@ extension RootPaletteView {
                 if case .entry(let app) = $0 { return app.preferenceKey == key }
                 return false
             }),
-            case .entry(let app) = launcher.rows[index],
-            app.kind != .application, app.kind != .systemSettings
+            case .entry(let app) = launcher.rows[index]
         else { return false }
-        vm.selection = index
-        scroll = ScrollIntent(kind: .follow)
         // Asked of the row itself, not of the header: its fields are built a pass later, so
         // reading the accessory here would miss them and open the row instead.
         let wantsArguments: Bool
         // A view command whose arguments are all optional opens instead, so what follows lands
         // in its own search bar — Search Homebrew's query is just its first search.
         var opensInside = false
+        var opensScreen = false
         switch app.kind {
         case .quicklink:
             wantsArguments = core.quicklinks.quicklink(entryID: app.id).map {
@@ -1765,13 +1763,20 @@ extension RootPaletteView {
             let arguments = command?.arguments ?? []
             opensInside = command?.mode == .view && !arguments.contains(where: \.isRequired)
             wantsArguments = !arguments.isEmpty && !opensInside
+        case .command:
+            wantsArguments = false
+            opensScreen = CommandCatalog.command(for: app)?.opensOnAliasSpace ?? false
         default:
             wantsArguments = false
         }
+        let focusesField = !opensInside && !wantsArguments && headerAccessory?.fieldNames.first != nil
+        guard wantsArguments || opensInside || opensScreen || focusesField else { return false }
+        vm.selection = index
+        scroll = ScrollIntent(kind: .follow)
         if wantsArguments {
             // The palette focuses the first unanswered field as soon as the fields exist.
             vm.pendingArgumentEntryID = app.id
-        } else if !opensInside, let field = headerAccessory?.fieldNames.first {
+        } else if focusesField, let field = headerAccessory?.fieldNames.first {
             argumentFocused = field
             searchFocused = false
         } else {
@@ -1787,6 +1792,20 @@ extension RootPaletteView {
         else { return true }
         let range = editor.selectedRange()
         return range.length == 0 && range.location == (editor.string as NSString).length
+    }
+}
+
+// tinycast-space: the built-in commands that open a screen with something to type into.
+private extension CommandID {
+    var opensOnAliasSpace: Bool {
+        switch self {
+        case .quickAI, .calculatorHistory, .clipboardHistory, .searchEmoji, .searchFiles,
+            .searchMenuItems, .switchWindows, .runShellCommand, .searchCustomCommands, .define,
+            .mySchedule, .searchNotes, .searchQuicklinks, .searchSnippets, .switchRoom:
+            true
+        default:
+            false
+        }
     }
 }
 

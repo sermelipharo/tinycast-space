@@ -1024,7 +1024,7 @@ final class AppCore {
         trackChatRoute()
     }
 
-    private func openExtensionSettings(_ extensionID: String) {
+    func openExtensionSettings(_ extensionID: String) {  // tinycast-space: ⌘K opens it too
         paletteCoordinator.hidePalette(restoreFocus: false)
         settingsCoordinator.showSettings(tab: .extensions, handoff: .editExtension(id: extensionID))
     }
