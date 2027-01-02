@@ -395,6 +395,7 @@
 				0E8F5C3C217EFF5576B2CB4F /* Resources */,
 				5DD96C5B911AE4FC9AAD9EE8 /* Frameworks */,
 				4AAF1BA4D980892A8FDF2D3E /* Embed Dependencies */,
+				7A0C0FFEE5BACEB41D6E0001 /* Raycast Bridge */,
 			);
 			buildRules = (
 			);
@@ -559,6 +560,19 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		7A0C0FFEE5BACEB41D6E0001 /* Raycast Bridge */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			name = "Raycast Bridge";
+			shellPath = /bin/bash;
+			shellScript = "\"${SRCROOT}/RaycastBridge/embed.sh\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		385BC383D52E5167B280638A /* Sources */ = {

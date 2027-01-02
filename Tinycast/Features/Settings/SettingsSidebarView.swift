@@ -47,6 +47,13 @@ struct SettingsSidebarView: View {
                     mainApp.send(.refreshExtensions)
                 }
             }
+        #else  // tinycast-space: Raycast extensions are there in Release builds too.
+            .task(id: coordinator.listingKey) {
+                if settings.extensionsEnabled { mainApp.send(.refreshExtensions) }
+            }
+            .onChange(of: navigation.tab) { _, tab in
+                if tab == .extensions || tab == .widgets { mainApp.send(.refreshExtensions) }
+            }
         #endif
         .onChange(of: navigation.extensionPage?.id) { _, id in
             if id != nil { installedExpanded = true }

@@ -12,6 +12,8 @@ extension ExtensionIndex {
 struct ExtensionBundle: Sendable, Equatable {
     enum Origin: Sendable {
         case store
+        /// tinycast-space: a Raycast extension, run by the bridge inside this app.
+        case raycast
         #if DEBUG
             /// Packed on this Mac and run without the Store or the signature check.
             case developer
@@ -41,7 +43,7 @@ struct ExtensionBundle: Sendable, Equatable {
 
     /// Discovery reads manifests and icons without starting an extension process.
     static func available(developerMode: Bool, store: URL = storeFolder) -> [ExtensionBundle] {
-        let found = scan(store, origin: .store)
+        let found = withRaycast(scan(store, origin: .store))  // tinycast-space
         #if DEBUG
             if developerMode {
                 let installed = Set(found.map(\.id))
@@ -160,5 +162,22 @@ struct ExtensionBundle: Sendable, Equatable {
     static func isDirectory(_ url: URL) -> Bool {
         var info = stat()
         return lstat(url.path, &info) == 0 && info.st_mode & S_IFMT == S_IFDIR
+    }
+}
+
+/// tinycast-space: Raycast extensions, each a generated wrapper around the bridge inside this app.
+extension ExtensionBundle {
+    static var raycastFolder: URL {
+        AppPaths.applicationSupport().appending(path: "RaycastBridge", directoryHint: .isDirectory)
+    }
+
+    static var raycastBridgeURL: URL {
+        Bundle.main.bundleURL.appending(path: "Contents/Helpers/raycast-bridge", directoryHint: .notDirectory)
+    }
+
+    /// A signed Store extension wins over a wrapper with the same id.
+    private static func withRaycast(_ store: [ExtensionBundle]) -> [ExtensionBundle] {
+        let installed = Set(store.map(\.id))
+        return store + scan(raycastFolder, origin: .raycast).filter { !installed.contains($0.id) }
     }
 }

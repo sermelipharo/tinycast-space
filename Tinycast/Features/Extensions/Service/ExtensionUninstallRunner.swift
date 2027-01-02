@@ -12,6 +12,7 @@ struct ExtensionUninstallRunner {
                     try ExtensionBundle.load(at: bundle.location, origin: .store) == bundle
                 else { return .failure }
             }
+            try RaycastWrappers.trashSource(of: bundle)  // tinycast-space
             try Self().remove(bundle, dataFolder: bundle.dataFolder) { removed = true }
             return .success
         } catch {

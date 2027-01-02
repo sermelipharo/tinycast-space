@@ -1,6 +1,6 @@
 import SwiftUI
 
-#if DEBUG
+#if true  // tinycast-space: upstream shows this pane only in DEBUG builds
     struct ExtensionsSettingsView: View {
         nonisolated static let searchRows = SettingsSearchCatalog.extensionRows
 
@@ -8,6 +8,7 @@ import SwiftUI
         @Environment(MainAppLink.self) private var mainApp
         @Environment(AppSettings.self) private var settings
         @Environment(SettingsNavigationState.self) private var navigation
+        @State private var shownCount = RaycastPane.page  // tinycast-space
 
         var body: some View {
             let library = ExtensionLibrary(coordinator: coordinator, mainApp: mainApp, navigation: navigation)
@@ -42,19 +43,21 @@ import SwiftUI
                 .settingsAnchor(.extensionsExtensions)
 
                 if settings.extensionsEnabled {
-                    Section("Installed") {
+                    Section {
                         let items = library.items
-                        if items.isEmpty {
+                        if !coordinator.hasScanned || mainApp.status.extensions == nil {  // tinycast-space
+                            RaycastPane.LoadingRow()
+                        } else if items.isEmpty {
                             Text("Nothing here yet.").foregroundStyle(.secondary)
                         }
-                        ForEach(items) { item in
+                        ForEach(items.prefix(shownCount)) { item in  // tinycast-space
                             Button {
                                 navigation.select(
                                     .extensions, revealing: .installed(ExtensionPage(id: item.id)))
                             } label: {
                                 SettingsRow(
                                     title: item.manifest.name,
-                                    subtitle: item.manifest.description, subtitleLineLimit: 2
+                                    subtitle: RaycastPane.subtitle(of: item), subtitleLineLimit: 2
                                 ) {
                                     IconTile(item.bundle.icon())
                                         .frame(
@@ -68,14 +71,23 @@ import SwiftUI
                             }
                             .buttonStyle(.plain)
                         }
+                    } header: {
+                        Text("Installed")
+                    } footer: {
+                        RaycastPane.footer  // tinycast-space
                     }
                 }
             }
             .formStyle(.grouped)
             .settingsScrollTarget(.extensions)
+            .task(id: library.items.count) {  // tinycast-space
+                await RaycastPane.reveal($shownCount, of: library.items.count)
+            }
         }
     }
+#endif
 
+#if DEBUG
     struct ExtensionDeveloperModeView: View {
         @Environment(AppSettings.self) private var settings
         @Environment(SettingsNavigationState.self) private var navigation
@@ -211,7 +223,7 @@ import SwiftUI
             }
         }
     }
-#else
+#elseif false  // tinycast-space
     struct ExtensionsSettingsView: View {
         nonisolated static let searchRows: [SettingsSearchEntry] = []
 

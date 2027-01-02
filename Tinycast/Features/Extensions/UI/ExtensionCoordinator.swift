@@ -129,7 +129,9 @@ final class ExtensionCoordinator {
         refreshTask?.cancel()
         let developerMode = isDeveloperModeOn
         let cleanStaging = ProcessRole.current == .main && !hasScanned
+        let syncs = ProcessRole.current == .main  // tinycast-space: Settings only reads the wrappers
         refreshTask = Task {
+            if syncs { await Self.syncRaycastWrappers() }  // tinycast-space
             let found = await Self.scan(developerMode: developerMode, cleanStaging: cleanStaging)
             await catalog.waitForCache()
             guard !Task.isCancelled else { return }
@@ -161,6 +163,10 @@ final class ExtensionCoordinator {
         #endif
     }
 
+    /// tinycast-space
+    @concurrent
+    private static func syncRaycastWrappers() async { RaycastWrappers.sync() }
+
     @concurrent
     private static func scan(developerMode: Bool, cleanStaging: Bool) async -> [String: ExtensionBundle] {
         if cleanStaging { ExtensionPackage.discardAbandoned(in: ExtensionBundle.storeFolder) }
@@ -182,6 +188,10 @@ final class ExtensionCoordinator {
         if listed != bundles {
             remoteImages.removeAll()
             bundles = listed
+        }
+        RaycastWrappers.watch { [weak self] in self?.refresh() }  // tinycast-space
+        if ProcessRole.current == .main {  // tinycast-space
+            RaycastSettingsMigration.run(listed.values.filter { $0.origin == .raycast }, into: core.installedExtensions)
         }
         if ProcessRole.current == .main, settings.extensionsEnabled { applySchedules(listed) }
         if let shown, bundles[shown.id.extensionID] == nil || !isEnabled(shown.id.extensionID) {

@@ -397,6 +397,12 @@ enum SettingsSearchCatalog {
                 keywords: ["plugins", "add-ons", "manage", "installed"]),
             .init(pane: .developerMode, keywords: ["extensions", "local", "developer folder", "live logs"])
         ]
+    #else  // tinycast-space: Raycast extensions keep the pane in Release builds.
+        static let extensionRows: [SettingsSearchEntry] = [
+            .init(
+                .extensionsExtensions, "Enable Extensions",
+                keywords: ["plugins", "add-ons", "manage", "installed"])
+        ]
     #endif
 
     private static let quickActions: [SettingsSearchEntry] = [
