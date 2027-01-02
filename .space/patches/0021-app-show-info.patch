@@ -1,0 +1,69 @@
+diff --git a/Tinycast/Features/Launcher/UI/AppActionsMenu.swift b/Tinycast/Features/Launcher/UI/AppActionsMenu.swift
+index f7535e1af4317cfb06641a484647c436cdd84512..70e313a764bfd95c70cbcf56546a62762cb98f07 100644
+--- a/Tinycast/Features/Launcher/UI/AppActionsMenu.swift
++++ b/Tinycast/Features/Launcher/UI/AppActionsMenu.swift
+@@ -144,6 +144,15 @@ enum AppActionsMenu {
+                     core.launcherCoordinator.showInFinder(app)
+                 })
+         }
++        if app.kind == .application {  // tinycast-space
++            items.append(
++                PopoverMenuItem(
++                    title: String(localized: "Show Info in Finder"), systemImage: "info.circle",
++                    shortcut: "⌘I"
++                ) {
++                    core.launcherCoordinator.showInfoInFinder(app)
++                })
++        }
+         return items
+     }
+ }
+diff --git a/Tinycast/Features/Launcher/UI/LauncherCoordinator.swift b/Tinycast/Features/Launcher/UI/LauncherCoordinator.swift
+index 982043f9b58457fc9493b7b68917678b521e8911..99168e2f77ebc2a80361c70d01ce69715368472a 100644
+--- a/Tinycast/Features/Launcher/UI/LauncherCoordinator.swift
++++ b/Tinycast/Features/Launcher/UI/LauncherCoordinator.swift
+@@ -343,6 +343,23 @@ final class LauncherCoordinator {
+         core.deepLinkCoordinator.copy(url)
+     }
+ 
++    /// tinycast-space: Finder's Get Info for an app, as Raycast's ⌘I; the same route Uninstall takes.
++    func showInfoInFinder(_ app: AppEntry) {
++        guard app.kind == .application else { return }
++        paletteCoordinator.hidePalette(restoreFocus: false)
++        Task {
++            guard await !AppLauncher.showInfoInFinder(app.url) else { return }
++            await core.showNotice(
++                title: String(localized: "Couldn’t Open Get Info"),
++                message: String(
++                    localized: """
++                        Allow Tinycast to control Finder in System Settings › Privacy & Security \
++                        › Automation, then try again.
++                        """),
++                symbol: "info.circle", tone: .danger)
++        }
++    }
++
+     /// Focus is never handed back: the relaunch takes it, or the app that refused has it.
+     func restart(_ app: AppEntry) {
+         guard app.kind == .application, let bundleID = app.bundleID else { return }
+diff --git a/Tinycast/Features/Launcher/UI/LauncherScreen.swift b/Tinycast/Features/Launcher/UI/LauncherScreen.swift
+index 15a9f8cfdd18189b5593eac389a1242568fc04dd..3d2903ba5bb5b2904a3425b2c71da3664c7abc56 100644
+--- a/Tinycast/Features/Launcher/UI/LauncherScreen.swift
++++ b/Tinycast/Features/Launcher/UI/LauncherScreen.swift
+@@ -372,8 +372,14 @@ struct LauncherScreen: PaletteScreen {
+         case .copyFile: return copyDeepLink(at: selection)
+         case .copyCalculation: return copyCalculation(at: selection)
+         case .openInApp, .showDetails:
+-            guard let meeting = meeting(at: selection) else { return false }
+-            return MeetingActionsMenu.perform(shortcut, meeting: meeting, core: core)
++            if let meeting = meeting(at: selection) {
++                return MeetingActionsMenu.perform(shortcut, meeting: meeting, core: core)
++            }
++            // tinycast-space: ⌘I on an app opens Finder's Get Info, as in Raycast.
++            guard shortcut == .showDetails, let app = entry(at: selection), app.kind == .application
++            else { return false }
++            core.launcherCoordinator.showInfoInFinder(app)
++            return true
+         default: return false
+         }
+     }

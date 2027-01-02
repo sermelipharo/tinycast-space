@@ -1,0 +1,33 @@
+name: "Space · fallback"
+
+# GitHub sometimes never hands out its Mac runner. The build is then rerun once, and that second
+# attempt goes to the self-hosted runner "mikoto" (see runs-on in the two workflows below).
+on:
+  workflow_run:
+    workflows: ["Space · sync upstream", "Space · release"]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  retry:
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt == 1
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      checks: read
+    timeout-minutes: 5
+    steps:
+      - name: Retry only if GitHub never assigned a Mac
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const run = context.payload.workflow_run
+            const params = { ...context.repo, run_id: run.id }
+            const { data } = await github.rest.actions.listJobsForWorkflowRunAttempt({ ...params, attempt_number: 1 })
+            const job = data.jobs.find(j => j.labels?.includes('xcode-27') && j.conclusion === 'cancelled' && !j.steps?.length)
+            if (!job) return
+            const { data: annotations } = await github.rest.checks.listAnnotations({ ...context.repo, check_run_id: job.id })
+            if (!annotations.some(a => a.message.startsWith('The job was not acquired by Runner of type hosted'))) return
+            await github.rest.actions.reRunWorkflowFailedJobs(params)
+            core.info(`Rerunning ${run.html_url} on mikoto.`)

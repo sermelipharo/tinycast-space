@@ -1,0 +1,88 @@
+diff --git a/Tinycast/Features/Launcher/UI/LauncherList.swift b/Tinycast/Features/Launcher/UI/LauncherList.swift
+index cd45b60cd2ce49c176f7dd5e41367746a7a14162..c2997b16f0ef821f642854a51c507c5c6feb57e6 100644
+--- a/Tinycast/Features/Launcher/UI/LauncherList.swift
++++ b/Tinycast/Features/Launcher/UI/LauncherList.swift
+@@ -12,6 +12,9 @@ struct LauncherList: View {
+     let meetingCount: Int
+     let suggestionCount: Int
+     let matchCount: Int
++    /// A query is typed, so ⌘1–⌘9 open the first results instead of favorites.
++    let numbersResults: Bool
++    static let numberedResultLimit = 9
+     /// Changes only when the list should scroll, so mouse selection never yanks it.
+     let scroll: ScrollIntent
+     let widgetsOnly: Bool
+@@ -206,7 +209,7 @@ struct LauncherList: View {
+                                         app: app,
+                                         selected: app.id == selectedRowID,
+                                         running: runningApps.isRunning(app),
+-                                        slot: nil
++                                        slot: resultSlot(app, in: rows)  // tinycast-space
+                                     )
+                                     .contentShape(Rectangle())
+                                     .onRowTap(drag: drag(for: app)) { onActivate(app) }
+@@ -399,3 +402,18 @@ private struct AppRow: View {
+         .armedHover($hovered)
+     }
+ }
++
++// tinycast-space: while a query is typed no favorite is pinned, so the first nine entry rows show
++// ⌘1–⌘9 instead; `LauncherScreen.launchFavorite` opens the same rows.
++extension LauncherList {
++    private func resultSlot(_ app: AppEntry, in rows: [Row]) -> Character? {
++        guard numbersResults else { return nil }
++        var number = 0
++        for case .app(let entry) in rows {
++            guard number < Self.numberedResultLimit else { return nil }
++            if entry.id == app.id { return FavoriteSlots.digit(at: number) }
++            number += 1
++        }
++        return nil
++    }
++}
+diff --git a/Tinycast/Features/Launcher/UI/LauncherScreen.swift b/Tinycast/Features/Launcher/UI/LauncherScreen.swift
+index 046b8df10a2441f37ddad1f6c0b12cd9b3fcce27..15a9f8cfdd18189b5593eac389a1242568fc04dd 100644
+--- a/Tinycast/Features/Launcher/UI/LauncherScreen.swift
++++ b/Tinycast/Features/Launcher/UI/LauncherScreen.swift
+@@ -451,8 +451,16 @@ struct LauncherScreen: PaletteScreen {
+         return true
+     }
+ 
+-    /// ⌘1–⌘9/⌘0 — launch a favorite by position, in either palette size.
++    /// ⌘1–⌘9/⌘0 — launch a favorite by position, in either palette size. While a query is
++    /// typed no favorite is pinned, so ⌘1–⌘9 open that many results down instead.
+     private func launchFavorite(at index: Int) -> Bool {
++        if !pinsFavorites {
++            guard index < LauncherList.numberedResultLimit,
++                let row = rows.indices.filter({ entry(at: $0) != nil }).dropFirst(index).first
++            else { return false }
++            activate(at: row)
++            return true
++        }
+         guard pinnedFavorites.indices.contains(index) else { return false }
+         activate(at: index + entryStart)
+         return true
+@@ -559,6 +567,7 @@ struct LauncherScreen: PaletteScreen {
+             meetingCount: meetingCount,
+             suggestionCount: suggestionCount,
+             matchCount: matchCount,
++            numbersResults: !pinsFavorites,
+             scroll: scroll,
+             widgetsOnly: core.paletteCoordinator.presentation == .compactWidgets,
+             widgetSlots: widgetSlots,
+diff --git a/Tinycast/Palette/PaletteCoordinator.swift b/Tinycast/Palette/PaletteCoordinator.swift
+index fcbde1ef23c6e3f9459f85f62cb5be9b1ac34720..7aa1345b768f5ea32039bb12e856d2af4f940b22 100644
+--- a/Tinycast/Palette/PaletteCoordinator.swift
++++ b/Tinycast/Palette/PaletteCoordinator.swift
+@@ -69,8 +69,10 @@ final class PaletteCoordinator {
+         windowController.isVisible && palette.mode == mode
+     }
+ 
++    /// A visible palette hides whatever screen is up; the summon after it restores that screen
++    /// until Pop to Root Search expires, so the pair reads as minimise and restore.
+     func togglePalette() {
+-        if isShowing(.launcher) {
++        if isVisible {
+             hidePalette()
+         } else {
+             showPalette(mode: .launcher, restoreAnyMode: true)
